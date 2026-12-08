@@ -63,7 +63,7 @@ export async function build(
 	}
 
 	if (options.clean) {
-		cleanOutDir(rootDir, options.outDir);
+		await cleanOutDir(rootDir, options.outDir);
 	}
 
 	const packageJson = await loadPackageJson(rootDir);

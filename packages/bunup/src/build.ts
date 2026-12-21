@@ -172,12 +172,42 @@ export async function build(
 					continue;
 				}
 
-				const content = await file.text();
+				let content = await file.text();
+
+				const jsOutputExtension = getDefaultJsOutputExtension(fmt, packageType);
+
+				const isRenamedEntry = isJavascriptFile(file.path) && file.kind === "entry-point";
+
+				// The sourcemap of a renamed entry follows it (index.js.map -> index.cjs.map),
+				// otherwise every format writes index.js.map and the entries point to the same map
+				const sourcemapEntryPath =
+					file.kind === "sourcemap" && file.path.endsWith(".map")
+						? file.path.slice(0, -".map".length)
+						: undefined;
+
+				const isRenamedSourcemap =
+					sourcemapEntryPath !== undefined &&
+					result.outputs.some(
+						(output) =>
+							output.kind === "entry-point" &&
+							output.path === sourcemapEntryPath &&
+							isJavascriptFile(output.path),
+					);
+
+				if (isRenamedEntry) {
+					const entryName = path.basename(file.path);
+					content = content.replace(
+						`//# sourceMappingURL=${entryName}.map`,
+						`//# sourceMappingURL=${replaceExtension(entryName, jsOutputExtension)}.map`,
+					);
+				}
 
 				const pathRelativeToOutdir = cleanPath(
-					isJavascriptFile(file.path) && file.kind === "entry-point"
-						? replaceExtension(file.path, getDefaultJsOutputExtension(fmt, packageType))
-						: file.path,
+					isRenamedEntry
+						? replaceExtension(file.path, jsOutputExtension)
+						: isRenamedSourcemap
+							? `${replaceExtension(sourcemapEntryPath, jsOutputExtension)}.map`
+							: file.path,
 				);
 
 				const pathRelativeToRootDir = path.join(options.outDir, pathRelativeToOutdir);
